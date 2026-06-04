@@ -11,7 +11,7 @@ use super::{
     WindowTitle, WindowTitleInit,
     sources::{
         FocusedWindowSource, HyprlandFocusedWindowSource, MangoFocusedWindowSource,
-        NiriFocusedWindowSource,
+        NiriFocusedWindowSource, SwayFocusedWindowSource,
     },
 };
 use crate::shell::{
@@ -62,11 +62,8 @@ fn build_source(services: &ShellServices) -> Option<Arc<dyn FocusedWindowSource>
             Some(Arc::new(MangoFocusedWindowSource::new(mango)))
         }
         Compositor::Sway => {
-            warn!(
-                module = "window-title",
-                "sway focused window source not implemented; module disabled"
-            );
-            None
+            let sway = require_service("window-title", "sway", services.sway.clone())?;
+            Some(Arc::new(SwayFocusedWindowSource::new(sway)))
         }
         Compositor::Unknown(name) => {
             warn!(module = "window-title", compositor = %name, "unsupported compositor");
