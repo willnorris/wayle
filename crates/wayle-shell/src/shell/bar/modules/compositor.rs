@@ -7,6 +7,8 @@ use std::env;
 pub(crate) enum Compositor {
     /// Hyprland compositor.
     Hyprland,
+    /// Sway compositor.
+    Sway,
     /// niri compositor.
     Niri,
     /// MangoWM compositor.
@@ -20,6 +22,10 @@ impl Compositor {
     pub(crate) fn detect() -> Self {
         if env::var("HYPRLAND_INSTANCE_SIGNATURE").is_ok() {
             return Self::Hyprland;
+        }
+
+        if env::var("SWAYSOCK").is_ok() {
+            return Self::Sway;
         }
 
         if env::var("NIRI_SOCKET").is_ok() {

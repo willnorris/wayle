@@ -241,6 +241,8 @@ pub enum BarModule {
     Separator,
     /// Storage usage indicator.
     Storage,
+    /// Sway workspace switcher.
+    SwayWorkspaces,
     /// System tray icons.
     Systray,
     /// System updates indicator.
@@ -310,6 +312,7 @@ impl BarModule {
             Self::Ram => "ram",
             Self::Separator => "separator",
             Self::Storage => "storage",
+            Self::SwayWorkspaces => "sway-workspaces",
             Self::Systray => "systray",
             Self::Updates => "updates",
             Self::Volume => "volume",
@@ -345,6 +348,7 @@ impl BarModule {
             "ram" => Self::Ram,
             "separator" => Self::Separator,
             "storage" => Self::Storage,
+            "sway-workspaces" => Self::SwayWorkspaces,
             "systray" => Self::Systray,
             "updates" => Self::Updates,
             "volume" => Self::Volume,
@@ -431,6 +435,7 @@ const BUILTIN_MODULES: &[&str] = &[
     "ram",
     "separator",
     "storage",
+    "sway-workspaces",
     "systray",
     "updates",
     "volume",

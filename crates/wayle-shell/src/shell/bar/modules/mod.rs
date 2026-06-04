@@ -24,6 +24,7 @@ mod ram;
 mod registry;
 mod separator;
 mod storage;
+mod sway_workspaces;
 mod systray;
 mod volume;
 pub(crate) mod weather;
@@ -83,6 +84,7 @@ register_modules! {
     Ram => ram::Factory,
     Separator => separator::Factory,
     Storage => storage::Factory,
+    SwayWorkspaces => sway_workspaces::Factory,
     Systray => systray::Factory,
     Volume => volume::Factory,
     Weather => weather::Factory,

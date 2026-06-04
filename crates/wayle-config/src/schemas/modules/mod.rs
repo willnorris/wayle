@@ -25,6 +25,7 @@ mod power;
 mod ram;
 mod separator;
 mod storage;
+mod sway_workspaces;
 mod systray;
 mod volume;
 mod weather;
@@ -66,6 +67,7 @@ pub use power::PowerConfig;
 pub use ram::RamConfig;
 pub use separator::SeparatorConfig;
 pub use storage::{StorageConfig, StorageMountPoint};
+pub use sway_workspaces::{SwayWorkspaceMap, SwayWorkspacesConfig};
 pub use systray::{SystrayConfig, TrayItemOverride};
 pub use types::TimeFormat;
 pub use volume::{AppIconSource, VolumeConfig};
@@ -133,6 +135,9 @@ pub struct ModulesConfig {
     pub storage: StorageConfig,
     /// Separator module.
     pub separator: SeparatorConfig,
+    /// Sway workspace switcher module.
+    #[serde(rename = "sway-workspaces")]
+    pub sway_workspaces: SwayWorkspacesConfig,
     /// System tray module.
     pub systray: SystrayConfig,
     /// Volume control module.

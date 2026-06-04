@@ -61,6 +61,13 @@ fn build_source(services: &ShellServices) -> Option<Arc<dyn FocusedWindowSource>
             let mango = require_service("window-title", "mango", services.mango.clone())?;
             Some(Arc::new(MangoFocusedWindowSource::new(mango)))
         }
+        Compositor::Sway => {
+            warn!(
+                module = "window-title",
+                "sway focused window source not implemented; module disabled"
+            );
+            None
+        }
         Compositor::Unknown(name) => {
             warn!(module = "window-title", compositor = %name, "unsupported compositor");
             None

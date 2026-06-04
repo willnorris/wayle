@@ -62,6 +62,13 @@ fn build_source(services: &ShellServices) -> Option<Arc<dyn KeyboardLayoutSource
             let mango = require_service("keyboard-input", "mango", services.mango.clone())?;
             Some(Arc::new(MangoKeyboardLayoutSource::new(mango)))
         }
+        Compositor::Sway => {
+            warn!(
+                module = "keyboard-input",
+                "sway keyboard layout source not implemented; module disabled"
+            );
+            None
+        }
         Compositor::Unknown(name) => {
             warn!(module = "keyboard-input", compositor = %name, "unsupported compositor");
             None
