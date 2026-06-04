@@ -4,7 +4,7 @@ mod notification_popup;
 mod osd;
 pub(crate) mod services;
 
-use std::time::Instant;
+use std::{rc::Rc, time::Instant};
 
 use console::style;
 use gdk4::Display;
@@ -15,6 +15,7 @@ pub(crate) use services::ShellServices;
 use tracing::{debug, info};
 
 use self::{
+    bar::dropdowns::DropdownAnchorRegistry,
     notification_popup::{NotificationPopupHost, PopupHostInit},
     osd::{Osd, OsdInit},
 };
@@ -24,6 +25,7 @@ pub(crate) struct Shell {
     css_provider: CssProvider,
     bars: helpers::monitors::BarMap,
     services: ShellServices,
+    anchor_registry: Rc<DropdownAnchorRegistry>,
     _notification_popup: Option<Controller<NotificationPopupHost>>,
     _osd: Option<Controller<Osd>>,
 }
@@ -81,8 +83,11 @@ impl Component for Shell {
         watchers::init(&sender, &init.services);
 
         let css_provider = helpers::init_css_provider(&display, &init.services.config);
-        let bars = helpers::monitors::create_bars(&init.services);
+        let anchor_registry = DropdownAnchorRegistry::new();
+        let bars = helpers::monitors::create_bars(&init.services, &anchor_registry);
         helpers::monitors::schedule_deferred_sync_if_needed(bars.len(), &sender);
+
+        bar::watchers::dropdown_command::spawn(&init.services, &anchor_registry);
 
         let elapsed = start.elapsed();
         eprintln!(
@@ -109,6 +114,7 @@ impl Component for Shell {
             css_provider,
             bars,
             services: init.services,
+            anchor_registry,
             _notification_popup: notification_popup,
             _osd: osd,
         };
@@ -156,6 +162,7 @@ impl Component for Shell {
                 helpers::monitors::sync(
                     &mut self.bars,
                     &self.services,
+                    &self.anchor_registry,
                     expected_count,
                     attempt,
                     |expected, attempt| {
@@ -173,7 +180,7 @@ impl Shell {
             controller.widget().destroy();
         }
         self.bars.clear();
-        self.bars = helpers::monitors::create_bars(&self.services);
+        self.bars = helpers::monitors::create_bars(&self.services, &self.anchor_registry);
         info!("Bars recreated for location change");
     }
 

@@ -1,5 +1,6 @@
 use std::{
     collections::{HashMap, HashSet, hash_map::Entry},
+    rc::Rc,
     time::Duration,
 };
 
@@ -13,7 +14,7 @@ use tracing::{debug, info, warn};
 
 use crate::shell::{
     ShellCmd,
-    bar::{Bar, BarInit},
+    bar::{Bar, BarInit, dropdowns::DropdownAnchorRegistry},
     services::ShellServices,
 };
 
@@ -45,7 +46,10 @@ pub(crate) fn current_monitors() -> Vec<(Connector, gdk::Monitor)> {
         .collect()
 }
 
-pub(crate) fn create_bars(services: &ShellServices) -> BarMap {
+pub(crate) fn create_bars(
+    services: &ShellServices,
+    anchor_registry: &Rc<DropdownAnchorRegistry>,
+) -> BarMap {
     let mut bars = HashMap::new();
 
     for (connector, monitor) in current_monitors() {
@@ -54,6 +58,7 @@ pub(crate) fn create_bars(services: &ShellServices) -> BarMap {
             .launch(BarInit {
                 monitor,
                 services: services.clone(),
+                anchor_registry: anchor_registry.clone(),
             })
             .detach();
         bars.insert(connector, bar);
@@ -97,6 +102,7 @@ pub(crate) fn schedule_deferred_sync_if_needed<C: Component<CommandOutput = Shel
 pub(crate) fn sync(
     bars: &mut BarMap,
     services: &ShellServices,
+    anchor_registry: &Rc<DropdownAnchorRegistry>,
     expected_count: u32,
     attempt: u32,
     retry: impl FnOnce(u32, u32),
@@ -118,7 +124,7 @@ pub(crate) fn sync(
         );
     }
 
-    reconcile_bars(bars, services, monitors);
+    reconcile_bars(bars, services, anchor_registry, monitors);
 }
 
 pub(crate) fn schedule_retry<C: Component<CommandOutput = ShellCmd>>(
@@ -144,6 +150,7 @@ pub(crate) fn schedule_retry<C: Component<CommandOutput = ShellCmd>>(
 fn reconcile_bars(
     bars: &mut BarMap,
     services: &ShellServices,
+    anchor_registry: &Rc<DropdownAnchorRegistry>,
     monitors: Vec<(Connector, gdk::Monitor)>,
 ) {
     let active: HashSet<&str> = monitors
@@ -160,6 +167,7 @@ fn reconcile_bars(
 
     for connector in stale {
         bars.remove(&connector);
+        anchor_registry.unregister_bar(&connector);
         info!(connector = %connector, "Removed bar for disconnected monitor");
     }
 
@@ -173,6 +181,7 @@ fn reconcile_bars(
             .launch(BarInit {
                 monitor,
                 services: services.clone(),
+                anchor_registry: anchor_registry.clone(),
             })
             .detach();
         entry.insert(bar);

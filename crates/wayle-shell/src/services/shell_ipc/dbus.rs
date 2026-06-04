@@ -2,11 +2,12 @@
 
 use zbus::{fdo, interface};
 
-use super::{bar::BarVisibility, state::ShellIpcState};
+use super::{bar::BarVisibility, dropdown::DropdownDispatch, state::ShellIpcState};
 
 /// D-Bus daemon that dispatches shell commands to domain handlers.
 pub(crate) struct ShellIpcDaemon {
     bar: BarVisibility,
+    dropdown: DropdownDispatch,
     state: ShellIpcState,
 }
 
@@ -14,6 +15,7 @@ impl ShellIpcDaemon {
     pub(crate) fn new(state: ShellIpcState) -> Self {
         Self {
             bar: BarVisibility::new(state.clone()),
+            dropdown: DropdownDispatch::new(state.clone()),
             state,
         }
     }
@@ -34,6 +36,22 @@ impl ShellIpcDaemon {
     /// Toggles bar visibility on a monitor. Empty string toggles all.
     pub async fn bar_toggle(&self, monitor: &str) -> fdo::Result<()> {
         self.bar.toggle(monitor)
+    }
+
+    /// Opens a named dropdown. Empty `monitor` auto-selects (focused
+    /// monitor, then first configured bar).
+    pub async fn dropdown_show(&self, name: &str, monitor: &str) -> fdo::Result<()> {
+        self.dropdown.show(name, monitor)
+    }
+
+    /// Toggles a named dropdown. Empty `monitor` auto-selects.
+    pub async fn dropdown_toggle(&self, name: &str, monitor: &str) -> fdo::Result<()> {
+        self.dropdown.toggle(name, monitor)
+    }
+
+    /// Closes a named dropdown. Empty `monitor` auto-selects.
+    pub async fn dropdown_hide(&self, name: &str, monitor: &str) -> fdo::Result<()> {
+        self.dropdown.hide(name, monitor)
     }
 
     /// Currently hidden monitor connectors.

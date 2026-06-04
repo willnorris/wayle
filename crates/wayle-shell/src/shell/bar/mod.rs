@@ -1,10 +1,10 @@
-mod dropdowns;
+pub(crate) mod dropdowns;
 mod factory;
 pub(crate) mod icons;
 mod methods;
 mod modules;
 mod styling;
-mod watchers;
+pub(crate) mod watchers;
 
 use std::rc::Rc;
 
@@ -15,13 +15,15 @@ use relm4::{factory::FactoryVecDeque, gtk, gtk::gdk, prelude::*};
 use wayle_config::{ConfigProperty, schemas::bar::BarLayout};
 use wayle_widgets::{prelude::BarSettings, styling::InlineStyling};
 
-use self::dropdowns::DropdownRegistry;
+use self::dropdowns::{DropdownAnchorRegistry, DropdownRegistry};
 use crate::shell::{helpers::layer_shell::apply_layer, services::ShellServices};
 
 pub(crate) struct Bar {
     settings: BarSettings,
     services: ShellServices,
     dropdowns: Rc<DropdownRegistry>,
+    anchor_registry: Rc<DropdownAnchorRegistry>,
+    connector: String,
     layout: BarLayout,
     css_provider: gtk::CssProvider,
     last_css: String,
@@ -34,6 +36,7 @@ pub(crate) struct Bar {
 pub(crate) struct BarInit {
     pub(crate) monitor: gdk::Monitor,
     pub(crate) services: ShellServices,
+    pub(crate) anchor_registry: Rc<DropdownAnchorRegistry>,
 }
 
 #[derive(Debug)]
@@ -85,6 +88,7 @@ impl Component for Bar {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     fn init(
         init: Self::Init,
         root: Self::Root,
@@ -97,16 +101,18 @@ impl Component for Bar {
         let is_floating = inset_edge > 0.0 || inset_ends > 0.0;
 
         let monitor_name = init.monitor.connector().map(|s| s.to_string());
+        let connector = monitor_name
+            .clone()
+            .unwrap_or_else(|| "unknown".to_string());
 
         let ipc_state = init.services.shell_ipc.state();
 
         let visible_on_startup = {
-            let connector = monitor_name.as_deref().unwrap_or("unknown");
             let layouts = config.bar.layout.get();
-            let config_visible = watchers::layout::find_layout(&layouts, connector)
+            let config_visible = watchers::layout::find_layout(&layouts, &connector)
                 .is_some_and(|layout| layout.show);
 
-            config_visible && !ipc_state.hidden_bars.get().contains(connector)
+            config_visible && !ipc_state.hidden_bars.get().contains(&connector)
         };
 
         let settings = BarSettings {
@@ -160,10 +166,29 @@ impl Component for Bar {
         let dropdowns = Rc::new(DropdownRegistry::new(&init.services));
         dropdowns.warm_all();
 
+        let end_marker = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        end_marker.set_size_request(1, 1);
+        end_marker.add_css_class("bar-dropdown-end-marker");
+
+        init.anchor_registry.register_bar(
+            &connector,
+            dropdowns.clone(),
+            end_marker.upcast_ref::<gtk::Widget>(),
+        );
+        {
+            let anchor_registry = init.anchor_registry.clone();
+            let connector_for_invalidate = connector.clone();
+            init.monitor.connect_invalidate(move |_| {
+                anchor_registry.unregister_bar(&connector_for_invalidate);
+            });
+        }
+
         let mut model = Self {
             settings,
             services: init.services,
             dropdowns,
+            anchor_registry: init.anchor_registry,
+            connector,
             layout: BarLayout {
                 monitor: String::new(),
                 extends: None,
@@ -200,6 +225,8 @@ impl Component for Bar {
         widgets.left_box.append(model.left.widget());
         widgets.middle_box.append(model.center.widget());
         widgets.right_box.append(model.right.widget());
+
+        widgets.right_box.append(&end_marker);
 
         if visible_on_startup {
             root.present();

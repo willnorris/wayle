@@ -12,7 +12,11 @@ use tracing::{debug, warn};
 use wayle_config::{ClickAction, schemas::bar::Location};
 use wayle_widgets::prelude::{BarButton, BarButtonInput};
 
-use crate::{process, shell::services::ShellServices};
+use crate::{
+    process,
+    services::shell_ipc::DropdownCommandKind,
+    shell::services::ShellServices,
+};
 
 /// Returns `value` unchanged, logging at debug if it is `None`.
 ///
@@ -122,6 +126,13 @@ impl DropdownInstance {
         self.freeze_and_show(bar_button, style);
     }
 
+    /// Closes the popover if it is currently visible.
+    fn hide(&self) {
+        if self.popover.is_visible() {
+            self.popover.popdown();
+        }
+    }
+
     /// Toggles popover visibility anchored to an arbitrary widget.
     ///
     /// Unlike `toggle_for`, this does not freeze/thaw a `BarButton` or lock
@@ -132,6 +143,20 @@ impl DropdownInstance {
 
         if self.popover.is_visible() && same_parent {
             self.popover.popdown();
+            return;
+        }
+
+        self.ensure_parent(widget_ref);
+        self.show_for_widget(style);
+    }
+
+    /// Opens the popover anchored to an arbitrary widget. No-op if already
+    /// open at this anchor.
+    fn show_for_arbitrary_widget(&self, widget: &impl IsA<gtk::Widget>, style: DropdownStyle) {
+        let widget_ref = widget.upcast_ref::<gtk::Widget>();
+        let same_parent = self.popover.parent().as_ref() == Some(widget_ref);
+
+        if self.popover.is_visible() && same_parent {
             return;
         }
 
@@ -379,7 +404,7 @@ impl DropdownRegistry {
     }
 
     #[allow(clippy::cognitive_complexity)]
-    fn get_or_create(&self, name: &str) -> Option<Rc<DropdownInstance>> {
+    pub(crate) fn get_or_create(&self, name: &str) -> Option<Rc<DropdownInstance>> {
         let mut cache = self.cache.borrow_mut();
         if let Some(instance) = cache.get(name) {
             debug!(dropdown = name, "cache hit");
@@ -422,6 +447,33 @@ pub(crate) fn dispatch_click_widget(
     dispatch_action(action, registry, |dropdown, style| {
         dropdown.toggle_for_widget(widget, style);
     });
+}
+
+/// Invokes a CLI dropdown command against the given anchor widget.
+///
+/// `from_bar_button` distinguishes the bar-button path (with freeze-label
+/// support) from the arbitrary-widget path (used for fallback anchors).
+pub(crate) fn invoke_for_widget(
+    registry: &DropdownRegistry,
+    name: &str,
+    widget: &gtk::Widget,
+    kind: DropdownCommandKind,
+) {
+    let Some(dropdown) = registry.get_or_create(name) else {
+        warn!(
+            dropdown = %name,
+            "CLI dropdown command dropped: no dropdown available (dropdown is either unregistered \
+             or its backing service is unavailable on this system)"
+        );
+        return;
+    };
+
+    let style = dropdown_style(registry);
+    match kind {
+        DropdownCommandKind::Show => dropdown.show_for_arbitrary_widget(widget, style),
+        DropdownCommandKind::Toggle => dropdown.toggle_for_widget(widget, style),
+        DropdownCommandKind::Hide => dropdown.hide(),
+    }
 }
 
 #[allow(clippy::cognitive_complexity)]

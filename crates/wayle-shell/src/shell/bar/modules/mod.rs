@@ -38,7 +38,10 @@ use wayle_config::schemas::bar::{BarModule, ModuleRef};
 use wayle_widgets::prelude::BarSettings;
 
 pub(crate) use self::registry::{ModuleFactory, ModuleInstance};
-use crate::shell::{bar::dropdowns::DropdownRegistry, services::ShellServices};
+use crate::shell::{
+    bar::dropdowns::{DropdownAnchorRegistry, DropdownRegistry},
+    services::ShellServices,
+};
 
 macro_rules! register_modules {
     ($($variant:ident => $factory:ty),+ $(,)?) => {
@@ -97,6 +100,8 @@ pub(crate) fn create_module(
     settings: &BarSettings,
     services: &ShellServices,
     dropdowns: &Rc<DropdownRegistry>,
+    _anchors: &Rc<DropdownAnchorRegistry>,
+    _connector: &str,
 ) -> Option<ModuleInstance> {
     let module = module_ref.module();
     let class = module_ref.class().map(String::from);

@@ -4,12 +4,12 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 use relm4::prelude::*;
-use wayle_config::schemas::bar::BarItem;
+use wayle_config::schemas::bar::{BarItem, BarModule, ModuleRef};
 use wayle_widgets::prelude::BarSettings;
 
 use crate::shell::{
     bar::{
-        dropdowns::DropdownRegistry,
+        dropdowns::{self, DropdownAnchorRegistry, DropdownRegistry},
         modules::{ModuleInstance, create_module},
     },
     services::ShellServices,
@@ -20,16 +20,19 @@ pub(crate) struct BarItemFactoryInit {
     pub(crate) settings: BarSettings,
     pub(crate) services: ShellServices,
     pub(crate) dropdowns: Rc<DropdownRegistry>,
+    pub(crate) anchors: Rc<DropdownAnchorRegistry>,
+    pub(crate) connector: String,
 }
 
 pub(crate) struct BarItemFactory {
     item: BarItem,
     settings: BarSettings,
-    #[allow(dead_code)]
     services: ShellServices,
     #[allow(dead_code)]
     dropdowns: Rc<DropdownRegistry>,
-    modules: Vec<ModuleInstance>,
+    anchors: Rc<DropdownAnchorRegistry>,
+    connector: String,
+    modules: Vec<(ModuleInstance, BarModule)>,
 }
 
 #[relm4::factory(pub(crate))]
@@ -48,26 +51,33 @@ impl FactoryComponent for BarItemFactory {
     }
 
     fn init_model(init: Self::Init, _index: &DynamicIndex, _sender: FactorySender<Self>) -> Self {
-        let modules = match &init.item {
-            BarItem::Module(module) => {
-                create_module(module, &init.settings, &init.services, &init.dropdowns)
-                    .into_iter()
-                    .collect()
-            }
-            BarItem::Group(group) => group
-                .modules
-                .iter()
-                .filter_map(|module| {
-                    create_module(module, &init.settings, &init.services, &init.dropdowns)
-                })
-                .collect(),
+        let module_refs: Vec<&ModuleRef> = match &init.item {
+            BarItem::Module(module) => vec![module],
+            BarItem::Group(group) => group.modules.iter().collect(),
         };
+
+        let modules: Vec<(ModuleInstance, BarModule)> = module_refs
+            .into_iter()
+            .filter_map(|module_ref| {
+                let instance = create_module(
+                    module_ref,
+                    &init.settings,
+                    &init.services,
+                    &init.dropdowns,
+                    &init.anchors,
+                    &init.connector,
+                )?;
+                Some((instance, module_ref.module().clone()))
+            })
+            .collect();
 
         Self {
             item: init.item,
             settings: init.settings,
             services: init.services,
             dropdowns: init.dropdowns,
+            anchors: init.anchors,
+            connector: init.connector,
             modules,
         }
     }
@@ -93,13 +103,20 @@ impl FactoryComponent for BarItemFactory {
             root.add_css_class("bar-group");
         }
 
-        for instance in &self.modules {
+        let config = self.services.config.config();
+        for (instance, module) in &self.modules {
             let widget = instance.controller.widget();
             widget.add_css_class("module");
             if let Some(class) = &instance.class {
                 widget.add_css_class(class);
             }
             root.append(widget);
+
+            let actions = dropdowns::click_actions_for(module, config);
+            if !actions.is_empty() {
+                self.anchors
+                    .register_action_anchors(&self.connector, widget, &actions);
+            }
 
             let container = root.clone();
             widget.connect_notify_local(Some("visible"), move |_, _| {

@@ -1,3 +1,4 @@
+mod anchors;
 mod audio;
 mod battery;
 mod bluetooth;
@@ -5,14 +6,19 @@ mod brightness;
 mod calendar;
 mod dashboard;
 mod media;
+mod module_anchors;
 mod network;
 mod notification;
 mod registry;
 mod weather;
 
-pub(crate) use self::registry::{
-    DropdownFactory, DropdownInstance, DropdownRegistry, dispatch_click, dispatch_click_widget,
-    require_service,
+pub(crate) use self::{
+    anchors::{DropdownAnchorRegistry, DropdownTarget, TargetKind},
+    module_anchors::click_actions_for,
+    registry::{
+        DropdownFactory, DropdownInstance, DropdownRegistry, dispatch_click, dispatch_click_widget,
+        invoke_for_widget, require_service,
+    },
 };
 use crate::shell::services::ShellServices;
 

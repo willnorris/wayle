@@ -4,7 +4,7 @@
 pub mod commands;
 mod hide;
 mod inspect;
-mod proxy;
+pub(crate) mod proxy;
 /// Restart command.
 pub mod restart;
 /// Settings command.

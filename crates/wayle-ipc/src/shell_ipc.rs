@@ -22,6 +22,12 @@ pub trait ShellIpc {
 
     async fn bar_toggle(&self, monitor: &str) -> Result<()>;
 
+    async fn dropdown_show(&self, name: &str, monitor: &str) -> Result<()>;
+
+    async fn dropdown_toggle(&self, name: &str, monitor: &str) -> Result<()>;
+
+    async fn dropdown_hide(&self, name: &str, monitor: &str) -> Result<()>;
+
     #[zbus(property)]
     fn bar_hidden(&self) -> Result<Vec<String>>;
 

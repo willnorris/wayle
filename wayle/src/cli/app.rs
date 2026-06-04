@@ -8,7 +8,8 @@ use clap_complete::Shell;
 
 use crate::cli::{
     audio::commands::AudioCommands, config::commands::ConfigCommands,
-    icons::commands::IconsCommands, idle::commands::IdleCommands, media::commands::MediaCommands,
+    dropdown::commands::DropdownCommands, icons::commands::IconsCommands,
+    idle::commands::IdleCommands, media::commands::MediaCommands,
     notify::commands::NotifyCommands, panel::commands::PanelCommands,
     power::commands::PowerCommands, systray::commands::SystrayCommands,
     wallpaper::commands::WallpaperCommands,
@@ -49,6 +50,12 @@ pub enum Commands {
         /// Configuration subcommand to execute.
         #[command(subcommand)]
         command: ConfigCommands,
+    },
+    /// Dropdown control commands
+    Dropdown {
+        /// Dropdown subcommand to execute.
+        #[command(subcommand)]
+        command: DropdownCommands,
     },
     /// Icon management commands
     Icons {

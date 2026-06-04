@@ -11,7 +11,7 @@ use wayle_widgets::prelude::BarSettings;
 
 use super::{
     Bar,
-    dropdowns::DropdownRegistry,
+    dropdowns::{DropdownAnchorRegistry, DropdownRegistry},
     factory::{BarItemFactory, BarItemFactoryInit},
 };
 use crate::shell::services::ShellServices;
@@ -123,6 +123,8 @@ impl Bar {
         let settings = &self.settings;
         let services = &self.services;
         let dropdowns = &self.dropdowns;
+        let anchors = &self.anchor_registry;
+        let connector = self.connector.as_str();
 
         if self.layout.left != new_layout.left {
             rebuild_section(
@@ -132,6 +134,8 @@ impl Bar {
                 settings,
                 services,
                 dropdowns,
+                anchors,
+                connector,
             );
         }
 
@@ -143,6 +147,8 @@ impl Bar {
                 settings,
                 services,
                 dropdowns,
+                anchors,
+                connector,
             );
         }
 
@@ -154,6 +160,8 @@ impl Bar {
                 settings,
                 services,
                 dropdowns,
+                anchors,
+                connector,
             );
         }
 
@@ -173,6 +181,7 @@ impl Bar {
 /// 2. **Place** - walk the new list by position. Skip if the right module
 ///    is already there, move it if it exists at a wrong position, or
 ///    create it if it's new.
+#[allow(clippy::too_many_arguments)]
 fn rebuild_section(
     factory: &mut FactoryVecDeque<BarItemFactory>,
     old_layout: &[BarItem],
@@ -180,6 +189,8 @@ fn rebuild_section(
     settings: &BarSettings,
     services: &ShellServices,
     dropdowns: &Rc<DropdownRegistry>,
+    anchors: &Rc<DropdownAnchorRegistry>,
+    connector: &str,
 ) {
     let mut guard = factory.guard();
 
@@ -221,6 +232,8 @@ fn rebuild_section(
                         settings: settings.clone(),
                         services: services.clone(),
                         dropdowns: dropdowns.clone(),
+                        anchors: anchors.clone(),
+                        connector: connector.to_owned(),
                     },
                 );
             }

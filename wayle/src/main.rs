@@ -42,6 +42,7 @@ fn main() {
         match cli.command {
             Commands::Audio { command } => cli::audio::execute(command).await,
             Commands::Config { command } => cli::config::execute(command).await,
+            Commands::Dropdown { command } => cli::dropdown::execute(command).await,
             Commands::Icons { command } => cli::icons::execute(command).await,
             Commands::Media { command } => cli::media::execute(command).await,
             Commands::Notify { command } => cli::notify::execute(command).await,

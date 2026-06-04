@@ -6,11 +6,12 @@
 
 mod bar;
 mod dbus;
+mod dropdown;
 mod error;
 mod state;
 
 pub use error::Error;
-pub use state::ShellIpcState;
+pub use state::{DropdownCommand, DropdownCommandKind, ShellIpcState};
 use tracing::info;
 use wayle_ipc::shell_ipc::{SERVICE_NAME, SERVICE_PATH};
 use zbus::Connection;
