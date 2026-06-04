@@ -2,6 +2,7 @@ use std::{rc::Rc, sync::Arc};
 
 use wayle_config::ConfigService;
 use wayle_hyprland::HyprlandService;
+use wayle_sway::SwayService;
 use wayle_widgets::prelude::BarSettings;
 
 use crate::shell::bar::dropdowns::DropdownRegistry;
@@ -9,6 +10,7 @@ use crate::shell::bar::dropdowns::DropdownRegistry;
 pub struct KeybindModeInit {
     pub settings: BarSettings,
     pub hyprland: Option<Arc<HyprlandService>>,
+    pub sway: Option<Arc<SwayService>>,
     pub config: Arc<ConfigService>,
     pub dropdowns: Rc<DropdownRegistry>,
 }
