@@ -3,7 +3,7 @@ mod bluetooth;
 mod brightness;
 mod cava;
 mod clock;
-mod compositor;
+pub(super) mod compositor;
 mod cpu;
 mod custom;
 mod dashboard;

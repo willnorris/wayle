@@ -15,7 +15,9 @@ use relm4::{factory::FactoryVecDeque, gtk, gtk::gdk, prelude::*};
 use wayle_config::{ConfigProperty, schemas::bar::BarLayout};
 use wayle_widgets::{prelude::BarSettings, styling::InlineStyling};
 
-use self::dropdowns::{DropdownAnchorRegistry, DropdownRegistry};
+use self::dropdowns::{
+    DismissOverlay, DropdownAnchorRegistry, DropdownRegistry, effective_dropdown_autohide,
+};
 use crate::shell::{helpers::layer_shell::apply_layer, services::ShellServices};
 
 pub(crate) struct Bar {
@@ -163,8 +165,65 @@ impl Component for Bar {
         watchers::exclusive::spawn(&sender, &init.services.config);
         watchers::layer::spawn(&sender, &init.services.config);
 
-        let dropdowns = Rc::new(DropdownRegistry::new(&init.services));
+        // Dropdown dismissal strategy depends on `bar.dropdown-autohide`:
+        // GTK's autohide grab (true) vs. our manual dismissal path (false).
+        // The manual path exists because the GTK grab uses an `xdg_popup`
+        // grab that conflicts with `wlr-layer-shell` keyboard focus on
+        // strict compositors (sway) and breaks text input inside dropdowns.
+        // See https://github.com/wmww/gtk4-layer-shell/issues/19. The
+        // effective default flips to `false` on sway; everywhere else stays
+        // on GTK's native autohide unless the user opts out.
+        let autohide = effective_dropdown_autohide(
+            &init.services.config.config().bar.dropdown_autohide,
+        );
+        let overlay = if autohide {
+            None
+        } else {
+            Some(DismissOverlay::new(&init.monitor))
+        };
+        let dropdowns = Rc::new(DropdownRegistry::new(&init.services, overlay.clone()));
         dropdowns.warm_all();
+
+        if let Some(overlay) = overlay.as_ref() {
+            // Click anywhere on the dismiss overlay closes any open dropdown.
+            // Weak ref so the overlay's click closure doesn't keep the registry
+            // alive past the bar's lifetime.
+            let dropdowns_weak = Rc::downgrade(&dropdowns);
+            overlay.on_dismiss(move || {
+                if let Some(reg) = dropdowns_weak.upgrade() {
+                    reg.close_visible();
+                }
+            });
+
+            // Without GTK's autohide grab, dismissal has to be wired up
+            // manually. Attach to the bar window so the event fires
+            // regardless of which widget has focus -- focus stays on the
+            // triggering bar button, not in the popover, so a popover-level
+            // controller would never fire.
+            let dropdowns_for_key = dropdowns.clone();
+            let key_controller = gtk::EventControllerKey::new();
+            key_controller.connect_key_pressed(move |_, key, _, _| {
+                if key == gdk::Key::Escape && dropdowns_for_key.close_visible() {
+                    gtk::glib::Propagation::Stop
+                } else {
+                    gtk::glib::Propagation::Proceed
+                }
+            });
+            root.add_controller(key_controller);
+
+            // Bubble phase: a bar button's own click gesture claims the
+            // sequence first, so this only fires for clicks that reach the
+            // bar window without being absorbed -- i.e., clicks on empty bar
+            // space. Popover content lives on a separate xdg_popup surface,
+            // so clicks inside the popover don't reach here either.
+            let dropdowns_for_click = dropdowns.clone();
+            let click = gtk::GestureClick::new();
+            click.set_button(0);
+            click.connect_pressed(move |_, _, _, _| {
+                dropdowns_for_click.close_visible();
+            });
+            root.add_controller(click);
+        }
 
         let end_marker = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         end_marker.set_size_request(1, 1);

@@ -12,6 +12,7 @@ use tracing::{debug, warn};
 use wayle_config::{ClickAction, schemas::bar::Location};
 use wayle_widgets::prelude::{BarButton, BarButtonInput};
 
+use super::DismissOverlay;
 use crate::{
     process,
     services::shell_ipc::DropdownCommandKind,
@@ -168,7 +169,7 @@ impl DropdownInstance {
         self.apply_position();
         self.apply_margins(style.margins);
         self.apply_style(&style);
-        set_bar_keyboard_mode(&self.popover, KeyboardMode::OnDemand);
+        set_bar_keyboard_mode(&self.popover, keyboard_mode_for(style.autohide));
         debug!(
             classes = ?self.popover.css_classes(),
             autohide = self.popover.is_autohide(),
@@ -216,7 +217,7 @@ impl DropdownInstance {
         self.apply_position();
         self.apply_margins(style.margins);
         self.apply_style(&style);
-        set_bar_keyboard_mode(&self.popover, KeyboardMode::OnDemand);
+        set_bar_keyboard_mode(&self.popover, keyboard_mode_for(style.autohide));
         debug!(
             classes = ?self.popover.css_classes(),
             autohide = self.popover.is_autohide(),
@@ -292,6 +293,22 @@ impl DropdownInstance {
         } else {
             gtk::PositionType::Bottom
         }
+    }
+
+    /// Wires the dismiss overlay's show/hide to this popover's
+    /// map/closed signals so the click-eating overlay is constructed
+    /// while the dropdown is visible and torn down when it goes away.
+    /// Called once when the instance is cached, only when the registry
+    /// is using the manual dismissal path (no overlay otherwise).
+    fn bind_overlay(&self, overlay: &Rc<DismissOverlay>) {
+        let on_map = overlay.clone();
+        self.popover.connect_map(move |_| {
+            on_map.show();
+        });
+        let on_close = overlay.clone();
+        self.popover.connect_closed(move |_| {
+            on_close.hide();
+        });
     }
 }
 
@@ -380,13 +397,17 @@ pub(crate) trait DropdownFactory {
 pub(crate) struct DropdownRegistry {
     services: ShellServices,
     cache: RefCell<HashMap<String, Rc<DropdownInstance>>>,
+    /// `Some` when running on the manual dismissal path (autohide off),
+    /// `None` when GTK's autohide grab is doing the work.
+    overlay: Option<Rc<DismissOverlay>>,
 }
 
 impl DropdownRegistry {
-    pub(crate) fn new(services: &ShellServices) -> Self {
+    pub(crate) fn new(services: &ShellServices, overlay: Option<Rc<DismissOverlay>>) -> Self {
         Self {
             services: services.clone(),
             cache: RefCell::default(),
+            overlay,
         }
     }
 
@@ -395,6 +416,40 @@ impl DropdownRegistry {
         for instance in self.cache.borrow().values() {
             instance.popover.set_autohide(autohide);
         }
+    }
+
+    /// Closes every cached popover that is currently visible.
+    ///
+    /// Used by the bar's Escape handler and the click-on-empty-bar handler
+    /// to dismiss dropdowns when GTK's autohide grab is disabled.
+    /// See <https://github.com/wmww/gtk4-layer-shell/issues/19> for the
+    /// underlying autohide / layer-shell focus conflict.
+    pub(crate) fn close_visible(&self) -> bool {
+        self.close_visible_inner(None)
+    }
+
+    /// Closes every cached popover except `keep` if it is currently visible.
+    ///
+    /// Used right before opening or toggling a dropdown so at most one
+    /// dropdown is open at a time. The `keep` entry is left untouched so
+    /// the immediately following `toggle_for` call can read its true
+    /// visibility (otherwise toggling-closed would race with the close).
+    pub(crate) fn close_visible_except(&self, keep: &str) -> bool {
+        self.close_visible_inner(Some(keep))
+    }
+
+    fn close_visible_inner(&self, keep: Option<&str>) -> bool {
+        let mut closed = false;
+        for (name, instance) in self.cache.borrow().iter() {
+            if Some(name.as_str()) == keep {
+                continue;
+            }
+            if instance.popover.is_visible() {
+                instance.popover.popdown();
+                closed = true;
+            }
+        }
+        closed
     }
 
     pub(crate) fn warm_all(&self) {
@@ -420,6 +475,9 @@ impl DropdownRegistry {
             );
             return None;
         };
+        if let Some(overlay) = self.overlay.as_ref() {
+            raw.bind_overlay(overlay);
+        }
         let instance = Rc::new(raw);
         cache.insert(name.to_owned(), instance.clone());
         debug!(dropdown = name, "dropdown cached");
@@ -470,8 +528,14 @@ pub(crate) fn invoke_for_widget(
 
     let style = dropdown_style(registry);
     match kind {
-        DropdownCommandKind::Show => dropdown.show_for_arbitrary_widget(widget, style),
-        DropdownCommandKind::Toggle => dropdown.toggle_for_widget(widget, style),
+        DropdownCommandKind::Show => {
+            registry.close_visible_except(name);
+            dropdown.show_for_arbitrary_widget(widget, style);
+        }
+        DropdownCommandKind::Toggle => {
+            registry.close_visible_except(name);
+            dropdown.toggle_for_widget(widget, style);
+        }
         DropdownCommandKind::Hide => dropdown.hide(),
     }
 }
@@ -486,6 +550,7 @@ fn dispatch_action(
         ClickAction::Dropdown(name) => {
             debug!(dropdown = %name, "click: dropdown");
             if let Some(dropdown) = registry.get_or_create(name) {
+                registry.close_visible_except(name);
                 let style = dropdown_style(registry);
                 toggle(&dropdown, style);
             } else {
@@ -519,6 +584,22 @@ fn set_bar_keyboard_mode(popover: &gtk::Popover, mode: KeyboardMode) {
     window.set_keyboard_mode(mode);
 }
 
+/// Bar-surface keyboard mode for the given autohide setting.
+///
+/// `autohide = true` uses GTK's native popover grab, which routes
+/// keyboard focus through the `xdg_popup`; the bar surface only needs
+/// `OnDemand`. `autohide = false` means we drive dismissal manually and
+/// the bar surface itself must hold keyboard focus while a dropdown is
+/// open, otherwise sway never transfers focus from the popup click back
+/// to the bar surface and text input leaks.
+fn keyboard_mode_for(autohide: bool) -> KeyboardMode {
+    if autohide {
+        KeyboardMode::OnDemand
+    } else {
+        KeyboardMode::Exclusive
+    }
+}
+
 fn dropdown_style(registry: &DropdownRegistry) -> DropdownStyle {
     let config = registry.services.config.config();
     let bar = &config.bar;
@@ -527,7 +608,7 @@ fn dropdown_style(registry: &DropdownRegistry) -> DropdownStyle {
         margins: DropdownMargins::new(scale, bar.location.get()),
         opacity: f64::from(bar.dropdown_opacity.get().value()) / 100.0,
         shadow_enabled: bar.dropdown_shadow.get(),
-        autohide: bar.dropdown_autohide.get(),
+        autohide: super::effective_dropdown_autohide(&bar.dropdown_autohide),
         freeze_label: bar.dropdown_freeze_label.get(),
     }
 }

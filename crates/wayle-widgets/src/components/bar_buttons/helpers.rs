@@ -1,7 +1,7 @@
 use glib::{Propagation, object::IsA};
 use gtk4::{
-    EventControllerScroll, EventControllerScrollFlags, GestureClick, Widget,
-    prelude::{EventControllerExt, GestureSingleExt, WidgetExt},
+    EventControllerScroll, EventControllerScrollFlags, EventSequenceState, GestureClick, Widget,
+    prelude::{EventControllerExt, GestureExt, GestureSingleExt, WidgetExt},
 };
 use relm4::Sender;
 use tracing::debug;
@@ -26,6 +26,10 @@ pub(super) fn attach_click_gesture(widget: &impl IsA<Widget>, sender: Sender<Bar
             "bar button click"
         );
         let _ = sender.send(event);
+        // Claim so the bar root's "click empty space to dismiss" gesture
+        // (in bubble phase on an ancestor) does not also fire and close
+        // the dropdown synchronously, racing the async toggle dispatch.
+        gesture.set_state(EventSequenceState::Claimed);
     });
 
     widget.add_controller(click);

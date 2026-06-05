@@ -240,6 +240,14 @@ pub struct BarConfig {
     pub dropdown_opacity: ConfigProperty<Percentage>,
 
     /// Close dropdown when clicking outside it.
+    ///
+    /// Schema default is `true` (GTK's native autohide grab). The shell
+    /// overrides this default to `false` when running under sway, because
+    /// GTK's autohide grab uses an `xdg_popup` grab that conflicts with
+    /// `wlr-layer-shell` keyboard focus on strict compositors and prevents
+    /// text input inside dropdowns. See
+    /// <https://github.com/wmww/gtk4-layer-shell/issues/19>. An explicit
+    /// setting in config always wins.
     #[serde(rename = "dropdown-autohide")]
     #[default(true)]
     pub dropdown_autohide: ConfigProperty<bool>,
