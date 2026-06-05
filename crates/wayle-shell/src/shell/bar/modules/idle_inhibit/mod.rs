@@ -53,6 +53,12 @@ impl Component for IdleInhibitModule {
     ) -> ComponentParts<Self> {
         let config = &init.config.config().modules.idle_inhibit;
 
+        // Bind the Wayland idle-inhibit manager up front so the underlying
+        // wl_display_roundtrip happens at module init, not the first time a
+        // dropdown extends from inactive. A roundtrip mid-click processes
+        // queued Wayland events that cause sway to dismiss the open popover.
+        wayle_idle_inhibit::ensure_bound();
+
         let state = init.idle_inhibit.state();
 
         let bar_button = BarButton::builder()

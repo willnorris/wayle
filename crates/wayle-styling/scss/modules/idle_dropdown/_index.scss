@@ -1,0 +1,64 @@
+.idle-dropdown {
+    .idle-content {
+        border-spacing: var(--space-md);
+    }
+
+    .idle-status {
+        border-spacing: var(--space-xs);
+        background: var(--bg-elevated);
+        border-radius: var(--rounding-element);
+        padding: var(--space-sm) var(--space-md);
+    }
+
+    .idle-status-row {
+        border-spacing: var(--space-sm);
+    }
+
+    .idle-status-key {
+        font-size: var(--text-base);
+        color: var(--fg-subtle);
+    }
+
+    .idle-status-value {
+        font-size: var(--text-base);
+        font-weight: var(--weight-semibold);
+        color: var(--fg-default);
+    }
+
+    .idle-remaining {
+        font-feature-settings: "tnum";
+    }
+
+    .idle-presets {
+        border-spacing: var(--space-xs);
+    }
+
+    button.idle-preset {
+        padding: var(--space-xs) var(--space-sm);
+        min-width: calc(var(--space-lg) * 1.5);
+
+        label {
+            font-size: var(--text-base);
+            font-weight: var(--weight-semibold);
+        }
+    }
+
+    .idle-duration-row {
+        border-spacing: var(--space-sm);
+    }
+
+    entry.idle-duration-input {
+        min-width: 0;
+
+        > text {
+            padding: calc(var(--space-sm) + var(--space-xs)) 0;
+            margin-left: 0;
+        }
+    }
+
+    button.idle-duration-apply {
+        label {
+            font-weight: var(--weight-semibold);
+        }
+    }
+}

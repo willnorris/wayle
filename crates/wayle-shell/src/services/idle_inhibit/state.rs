@@ -124,6 +124,40 @@ impl IdleInhibitState {
         }
     }
 
+    /// Extends the inhibitor by `minutes`, growing both duration and remaining.
+    ///
+    /// Semantics:
+    /// - Inactive: enable with `minutes` as the starting duration.
+    /// - Active indefinite: switch to timed mode with `minutes`.
+    /// - Active timed: add `minutes` to both `duration_mins` and the running
+    ///   `remaining_secs` so the timer ticks down to the new, larger value
+    ///   without restarting.
+    pub fn extend(&self, minutes: u32) {
+        if minutes == 0 {
+            return;
+        }
+
+        if !self.active.get() {
+            self.duration_mins.set(minutes);
+            self.enable(false);
+            return;
+        }
+
+        if self.indefinite() {
+            self.set_duration(minutes);
+            return;
+        }
+
+        let new_duration = self.duration_mins.get().saturating_add(minutes);
+        let new_remaining = self
+            .remaining_secs
+            .get()
+            .unwrap_or(0)
+            .saturating_add(minutes.saturating_mul(60));
+        self.duration_mins.set(new_duration);
+        self.remaining_secs.set(Some(new_remaining));
+    }
+
     fn start_timer(&self) {
         let token = CancellationToken::new();
         {

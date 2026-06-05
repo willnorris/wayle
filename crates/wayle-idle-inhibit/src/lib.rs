@@ -188,6 +188,20 @@ fn manager() -> Option<*mut ffi::IdleInhibitManager> {
         .map(|m| m.0)
 }
 
+/// Eagerly binds the Wayland idle-inhibit manager.
+///
+/// Binding requires a `wl_display_roundtrip`, which synchronously processes
+/// any pending Wayland events. If that round-trip happens mid-interaction
+/// (e.g. when a user click triggers the first inhibitor creation), the
+/// queued events can dismiss an open xdg_popup. Call this once at GTK
+/// startup so the round-trip runs before any popovers are interacted with.
+///
+/// Must be called on the GTK main thread after `gtk::init`. Subsequent
+/// calls are cheap (the manager pointer is cached).
+pub fn ensure_bound() {
+    let _ = manager();
+}
+
 // === === === === === === === === === ===
 // ===           GDK Helpers           ===
 // === === === === === === === === === ===

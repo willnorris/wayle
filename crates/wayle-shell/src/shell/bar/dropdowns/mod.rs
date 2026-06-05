@@ -5,6 +5,7 @@ mod bluetooth;
 mod brightness;
 mod calendar;
 mod dashboard;
+mod idle;
 mod media;
 mod module_anchors;
 mod network;
@@ -52,6 +53,7 @@ register_dropdowns! {
     "brightness" => brightness::Factory,
     "calendar" => calendar::Factory,
     "dashboard" => dashboard::Factory,
+    "idle" => idle::Factory,
     "media" => media::Factory,
     "network" => network::Factory,
     "notification" => notification::Factory,
