@@ -1,4 +1,4 @@
-use relm4::ComponentController;
+use relm4::{ComponentController, gtk, gtk::prelude::*};
 use wayle_audio::core::device::output::OutputDevice;
 use wayle_config::schemas::{modules::VolumeConfig, styling::evaluate_thresholds};
 use wayle_widgets::prelude::BarButtonInput;
@@ -9,9 +9,20 @@ use super::{
 };
 
 impl VolumeModule {
-    pub(super) fn update_display(&self, config: &VolumeConfig, device: &OutputDevice) {
+    pub(super) fn update_display(
+        &self,
+        config: &VolumeConfig,
+        device: &OutputDevice,
+        root: &gtk::Box,
+    ) {
         let percentage = device.volume.get().average_percentage().round() as u16;
         let muted = device.muted.get();
+
+        if muted {
+            root.add_css_class("muted");
+        } else {
+            root.remove_css_class("muted");
+        }
 
         let label = format_label(&config.format.get(), percentage);
         self.bar_button.emit(BarButtonInput::SetLabel(label));

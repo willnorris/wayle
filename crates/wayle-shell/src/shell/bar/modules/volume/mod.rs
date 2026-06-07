@@ -121,13 +121,13 @@ impl Component for VolumeModule {
         dropdowns::dispatch_click(&action, &self.dropdowns, &self.bar_button);
     }
 
-    fn update_cmd(&mut self, msg: VolumeCmd, sender: ComponentSender<Self>, _root: &Self::Root) {
+    fn update_cmd(&mut self, msg: VolumeCmd, sender: ComponentSender<Self>, root: &Self::Root) {
         let volume_config = &self.config.config().modules.volume;
 
         match msg {
             VolumeCmd::DeviceChanged(device) => {
                 if let Some(device) = device {
-                    self.update_display(volume_config, &device);
+                    self.update_display(volume_config, &device, root);
                     self.apply_thresholds(volume_config, &device);
 
                     let token = self.active_device_watcher_token.reset();
@@ -136,7 +136,7 @@ impl Component for VolumeModule {
             }
             VolumeCmd::VolumeOrMuteChanged | VolumeCmd::ConfigChanged => {
                 if let Some(device) = self.audio.default_output.get() {
-                    self.update_display(volume_config, &device);
+                    self.update_display(volume_config, &device, root);
                     self.apply_thresholds(volume_config, &device);
                 }
             }

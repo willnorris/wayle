@@ -1,4 +1,4 @@
-use relm4::{ComponentController, gtk::prelude::*};
+use relm4::{ComponentController, gtk, gtk::prelude::*};
 use tracing::warn;
 use wayle_idle_inhibit::IdleInhibitor;
 use wayle_widgets::prelude::BarButtonInput;
@@ -41,8 +41,15 @@ impl IdleInhibitModule {
     pub(super) fn update_display(
         &self,
         config: &wayle_config::schemas::modules::IdleInhibitConfig,
+        root: &gtk::Box,
     ) {
         let active = self.state.active.get();
+
+        if active {
+            root.add_css_class("active");
+        } else {
+            root.remove_css_class("active");
+        }
 
         let icon = helpers::select_icon(
             active,

@@ -125,13 +125,13 @@ impl Component for IdleInhibitModule {
         &mut self,
         msg: IdleInhibitCmd,
         _sender: ComponentSender<Self>,
-        _root: &Self::Root,
+        root: &Self::Root,
     ) {
         match msg {
             IdleInhibitCmd::ConfigChanged | IdleInhibitCmd::StateChanged => {
                 self.sync_inhibitor();
                 let config = &self.config.config().modules.idle_inhibit;
-                self.update_display(config);
+                self.update_display(config, root);
             }
         }
     }

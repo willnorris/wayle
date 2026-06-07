@@ -119,7 +119,7 @@ impl Component for BluetoothModule {
         dropdowns::dispatch_click(&action, &self.dropdowns, &self.bar_button);
     }
 
-    fn update_cmd(&mut self, msg: BluetoothCmd, sender: ComponentSender<Self>, _root: &Self::Root) {
+    fn update_cmd(&mut self, msg: BluetoothCmd, sender: ComponentSender<Self>, root: &Self::Root) {
         let bt_config = &self.config.config().modules.bluetooth;
 
         match msg {
@@ -128,11 +128,11 @@ impl Component for BluetoothModule {
                 watchers::spawn_watchers(&sender, state_token, bt_config, &bt);
                 watchers::spawn_adapter_watchers(&sender, self.adapter_watcher.reset(), &bt);
 
-                self.update_display(bt_config, &Some(bt));
+                self.update_display(bt_config, &Some(bt), root);
             }
 
             BluetoothCmd::StateChanged | BluetoothCmd::IconConfigChanged => {
-                self.update_display(bt_config, &self.bluetooth.get());
+                self.update_display(bt_config, &self.bluetooth.get(), root);
             }
 
             BluetoothCmd::AdapterChanged => {
@@ -141,7 +141,7 @@ impl Component for BluetoothModule {
                 };
 
                 watchers::spawn_adapter_watchers(&sender, self.adapter_watcher.reset(), &bt);
-                self.update_display(bt_config, &Some(bt));
+                self.update_display(bt_config, &Some(bt), root);
             }
         }
     }

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use relm4::ComponentController;
+use relm4::{ComponentController, gtk, gtk::prelude::*};
 use wayle_bluetooth::BluetoothService;
 use wayle_config::schemas::modules::BluetoothConfig;
 use wayle_widgets::prelude::BarButtonInput;
@@ -56,7 +56,15 @@ impl BluetoothModule {
         &self,
         config: &BluetoothConfig,
         bt: &Option<Arc<BluetoothService>>,
+        root: &gtk::Box,
     ) {
+        let enabled = bt.as_ref().is_some_and(|bt| bt.enabled.get());
+        if enabled {
+            root.add_css_class("enabled");
+        } else {
+            root.remove_css_class("enabled");
+        }
+
         let (icon, label) = Self::compute_display(config, bt);
         self.bar_button.emit(BarButtonInput::SetIcon(icon));
         self.bar_button.emit(BarButtonInput::SetLabel(label));

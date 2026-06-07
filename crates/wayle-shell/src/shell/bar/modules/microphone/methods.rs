@@ -1,4 +1,4 @@
-use relm4::ComponentController;
+use relm4::{ComponentController, gtk, gtk::prelude::*};
 use wayle_audio::core::device::input::InputDevice;
 use wayle_config::schemas::modules::MicrophoneConfig;
 use wayle_widgets::prelude::BarButtonInput;
@@ -9,9 +9,20 @@ use super::{
 };
 
 impl MicrophoneModule {
-    pub(super) fn update_display(&self, config: &MicrophoneConfig, device: &InputDevice) {
+    pub(super) fn update_display(
+        &self,
+        config: &MicrophoneConfig,
+        device: &InputDevice,
+        root: &gtk::Box,
+    ) {
         let muted = device.muted.get();
         let percentage = device.volume.get().average_percentage().round() as u16;
+
+        if muted {
+            root.add_css_class("muted");
+        } else {
+            root.remove_css_class("muted");
+        }
 
         let label = format_label(percentage);
         self.bar_button.emit(BarButtonInput::SetLabel(label));

@@ -121,14 +121,14 @@ impl Component for MicrophoneModule {
         &mut self,
         msg: MicrophoneCmd,
         sender: ComponentSender<Self>,
-        _root: &Self::Root,
+        root: &Self::Root,
     ) {
         let mic_config = &self.config.config().modules.microphone;
 
         match msg {
             MicrophoneCmd::DeviceChanged(device) => {
                 if let Some(device) = device {
-                    self.update_display(mic_config, &device);
+                    self.update_display(mic_config, &device, root);
 
                     let token = self.active_device_watcher_token.reset();
                     watchers::spawn_device_watchers(&sender, mic_config, &device, token);
@@ -136,7 +136,7 @@ impl Component for MicrophoneModule {
             }
             MicrophoneCmd::VolumeOrMuteChanged | MicrophoneCmd::IconConfigChanged => {
                 if let Some(device) = self.audio.default_input.get() {
-                    self.update_display(mic_config, &device);
+                    self.update_display(mic_config, &device, root);
                 }
             }
             MicrophoneCmd::UpdateThresholdColors(colors) => {
