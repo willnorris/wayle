@@ -25,7 +25,7 @@ pub async fn execute(command: NotifyCommands) -> CliAction {
         NotifyCommands::List => list::execute().await,
         NotifyCommands::Dismiss { id } => dismiss::execute(id).await,
         NotifyCommands::DismissAll => dismiss_all::execute().await,
-        NotifyCommands::Dnd => dnd::execute().await,
+        NotifyCommands::Dnd { action } => dnd::execute(action).await,
         NotifyCommands::Status => status::execute().await,
     }
 }
