@@ -31,31 +31,35 @@ impl NotificationPopupHost {
         visible_popups.truncate(max_visible);
 
         self.remove_stale_cards(&visible_popups);
-
-        let existing_ids: Vec<u32> = self.cards.iter().map(|(notif, _)| notif.id).collect();
-
-        self.insert_new_cards(&visible_popups, &existing_ids);
+        self.materialize_cards(&visible_popups);
 
         debug!(cards = self.cards.len(), "popup reconcile complete");
 
         root.set_visible(!visible_popups.is_empty());
     }
 
+    /// Removes cards whose popup is gone, or whose `Arc<Notification>` no longer
+    /// matches the active list (content was replaced — typically by a sync-tag
+    /// hint reusing the same id). Card content is captured at init time, so the
+    /// only way to surface updated content is to rebuild the card.
     fn remove_stale_cards(&mut self, active_popups: &[Arc<Notification>]) {
         let container = &self.card_container;
         self.cards.retain(|(stored_notif, controller)| {
-            let still_active = active_popups
+            let still_valid = active_popups
                 .iter()
-                .any(|popup| popup.id == stored_notif.id);
+                .any(|popup| Arc::ptr_eq(popup, stored_notif));
 
-            if !still_active {
+            if !still_valid {
                 container.remove(controller.widget());
             }
-            still_active
+            still_valid
         });
     }
 
-    fn insert_new_cards(&mut self, popups: &[Arc<Notification>], existing_ids: &[u32]) {
+    /// Builds cards for any popups not already represented, placing each one at
+    /// the gtk position implied by its index in `popups` and the configured
+    /// stacking order.
+    fn materialize_cards(&mut self, popups: &[Arc<Notification>]) {
         let config = self.config.config();
         let notif_config = &config.modules.notifications;
 
@@ -65,10 +69,14 @@ impl NotificationPopupHost {
         let icon_source = notif_config.icon_source.get();
         let shadow = notif_config.popup_shadow.get();
         let stacking_order = notif_config.popup_stacking_order.get();
-        let use_prepend = matches!(stacking_order, StackingOrder::NewestFirst);
+        let newest_first = matches!(stacking_order, StackingOrder::NewestFirst);
 
-        for notif in popups {
-            if existing_ids.contains(&notif.id) {
+        for (idx, notif) in popups.iter().enumerate() {
+            if self
+                .cards
+                .iter()
+                .any(|(stored, _)| Arc::ptr_eq(stored, notif))
+            {
                 continue;
             }
 
@@ -85,14 +93,37 @@ impl NotificationPopupHost {
                 })
                 .detach();
 
-            if use_prepend {
-                self.card_container.prepend(controller.widget());
-                self.cards.insert(0, (notif.clone(), controller));
-            } else {
-                self.card_container.append(controller.widget());
-                self.cards.push((notif.clone(), controller));
-            }
+            let anchor = self.anchor_widget_for(popups, idx, newest_first);
+            self.card_container
+                .insert_child_after(controller.widget(), anchor.as_ref());
+            self.cards.push((notif.clone(), controller));
         }
+    }
+
+    /// Returns the gtk widget that should sit immediately before the new card
+    /// for `popups[idx]`. `None` means prepend.
+    fn anchor_widget_for(
+        &self,
+        popups: &[Arc<Notification>],
+        idx: usize,
+        newest_first: bool,
+    ) -> Option<gtk::Widget> {
+        // popups is ordered newest-first. With NewestFirst stacking the gtk
+        // order matches popups directly, so a new card anchors after popups[idx-1].
+        // With OldestFirst it's reversed — newer items are below older ones, so a
+        // new card anchors after popups[idx+1] (the next-oldest visible card).
+        let neighbor = if newest_first {
+            idx.checked_sub(1).and_then(|i| popups.get(i))
+        } else {
+            popups.get(idx + 1)
+        };
+
+        neighbor.and_then(|sibling| {
+            self.cards
+                .iter()
+                .find(|(stored, _)| Arc::ptr_eq(stored, sibling))
+                .map(|(_, controller)| controller.widget().clone().upcast::<gtk::Widget>())
+        })
     }
 
     /// Applies layer-shell anchors, margins, and monitor based on config.
