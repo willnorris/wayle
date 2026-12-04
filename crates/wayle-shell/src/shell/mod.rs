@@ -104,6 +104,7 @@ impl Component for Shell {
                 .launch(PopupHostInit {
                     notification: notification.clone(),
                     config: init.services.config.clone(),
+                    sway: init.services.sway.clone(),
                 })
                 .detach()
         });

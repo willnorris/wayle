@@ -12,8 +12,8 @@ use super::{
     card::{CardInit, NotificationPopupCard},
 };
 use crate::shell::helpers::layer_shell::{
-    apply_layer as apply_window_layer, apply_monitor_by_connector, apply_primary_monitor,
-    reset_anchors,
+    apply_focused_monitor, apply_layer as apply_window_layer, apply_monitor_by_connector,
+    apply_primary_monitor, reset_anchors,
 };
 
 impl NotificationPopupHost {
@@ -35,7 +35,24 @@ impl NotificationPopupHost {
 
         debug!(cards = self.cards.len(), "popup reconcile complete");
 
-        root.set_visible(!visible_popups.is_empty());
+        let show = !visible_popups.is_empty();
+
+        // Re-resolve the focused monitor only when the popup window first appears,
+        // so a stack that is already on screen doesn't jump between monitors.
+        if show && !root.is_visible() {
+            let monitor = self
+                .config
+                .config()
+                .modules
+                .notifications
+                .popup_monitor
+                .get();
+            if matches!(monitor, PopupMonitor::Focused) {
+                apply_focused_monitor(root, self.sway.as_deref());
+            }
+        }
+
+        root.set_visible(show);
     }
 
     /// Removes cards whose popup is gone, or whose `Arc<Notification>` no longer
@@ -192,6 +209,9 @@ impl NotificationPopupHost {
         match &monitor {
             PopupMonitor::Primary => {
                 apply_primary_monitor(root);
+            }
+            PopupMonitor::Focused => {
+                apply_focused_monitor(root, self.sway.as_deref());
             }
             PopupMonitor::Connector(name) => {
                 apply_monitor_by_connector(root, name);

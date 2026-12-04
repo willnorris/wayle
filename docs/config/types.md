@@ -536,7 +536,7 @@ Behavior when the close button is clicked on a popup card.
 
 ## PopupMonitor {#popup-monitor}
 
-"primary" or a monitor connector name (e.g. "DP-1")
+"primary", "focused", or a monitor connector name (e.g. "DP-1")
 
 String.
 

@@ -4,6 +4,7 @@ use gtk4_layer_shell::{Edge, Layer, LayerShell};
 use relm4::gtk;
 use tracing::warn;
 use wayle_config::{ConfigService, schemas::general::Layer as ConfigLayer};
+use wayle_sway::SwayService;
 
 use super::monitors::current_monitors;
 
@@ -78,6 +79,23 @@ pub(crate) fn apply_monitor_by_connector(root: &gtk::Window, connector: &str) {
     }
 
     root.set_monitor(matched.or(primary).as_ref());
+}
+
+/// Assigns the monitor with the focused workspace, falling back to primary.
+///
+/// Only Sway is supported; with no Sway service the primary monitor is used.
+pub(crate) fn apply_focused_monitor(root: &gtk::Window, sway: Option<&SwayService>) {
+    let focused = sway.and_then(focused_output_name);
+
+    match focused {
+        Some(connector) => apply_monitor_by_connector(root, &connector),
+        None => apply_primary_monitor(root),
+    }
+}
+
+fn focused_output_name(sway: &SwayService) -> Option<String> {
+    let id = sway.focused_workspace_id.get()?;
+    Some(sway.workspace(id)?.output.get())
 }
 
 /// Assigns the first available monitor to the layer-shell surface.
